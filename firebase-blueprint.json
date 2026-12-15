@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and daily auto-report schedule preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name of the signed-in user." },
+        "email": { "type": "string", "format": "email", "description": "Owner email (strictly owner-only PII)." },
+        "photoUrl": { "type": "string", "description": "Profile avatar URL." },
+        "autoReportEnabled": { "type": "boolean", "description": "Whether daily automated engagement reporting is enabled." },
+        "reportHour": { "type": "integer", "description": "Hour of day (0-23) for automated daily report." },
+        "reportMinute": { "type": "integer", "description": "Minute of hour (0-59) for automated daily report." },
+        "twoFactorEnabled": { "type": "boolean", "description": "Whether Google Authenticator TOTP 2FA is active on the account." },
+        "screenShieldEnabled": { "type": "boolean", "description": "Whether FLAG_SECURE screen capture protection is enabled." },
+        "autoLockEnabled": { "type": "boolean", "description": "Whether the app locks behind 2FA when returning from background." },
+        "recoveryCodeCount": { "type": "integer", "description": "Number of remaining unused single-use 2FA recovery codes (0-8)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "autoReportEnabled", "reportHour", "reportMinute", "createdAt", "updatedAt"]
+    },
+    "FacebookPage": {
+      "title": "FacebookPage",
+      "description": "Connected Facebook Page metadata and latest synced engagement analytics (tokens kept encrypted on-device).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "fbPageId": { "type": "string", "description": "Official Facebook Page ID." },
+        "name": { "type": "string", "description": "Facebook Page display name." },
+        "category": { "type": "string", "description": "Facebook Page category." },
+        "avatarUrl": { "type": "string", "description": "Page profile picture URL." },
+        "followersCount": { "type": "integer", "description": "Total followers count." },
+        "fansCount": { "type": "integer", "description": "Total page likes / fans count." },
+        "dailyReach": { "type": "integer", "description": "Estimated or Graph API daily reach." },
+        "dailyLikes": { "type": "integer", "description": "Likes across recent synced posts." },
+        "dailyComments": { "type": "integer", "description": "Comments across recent synced posts." },
+        "dailyShares": { "type": "integer", "description": "Shares across recent synced posts." },
+        "engagementRate": { "type": "number", "description": "Engagement percentage relative to followers." },
+        "recentPostCount": { "type": "integer", "description": "Number of recent posts analyzed." },
+        "selectedForBroadcast": { "type": "boolean", "description": "Included in one-tap multi-page publishing." },
+        "lastSyncedAt": { "type": "integer", "description": "Epoch milliseconds of last Graph API sync." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId", "fbPageId", "name", "category", "followersCount", "fansCount",
+        "dailyReach", "dailyLikes", "dailyComments", "dailyShares", "engagementRate",
+        "recentPostCount", "selectedForBroadcast", "lastSyncedAt", "createdAt", "updatedAt"
+      ]
+    },
+    "PostRecord": {
+      "title": "PostRecord",
+      "description": "Facebook post draft, weekly scheduled post, or one-tap cross-post publication log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Short campaign or post title." },
+        "content": { "type": "string", "description": "Full post body text." },
+        "hashtags": { "type": "string", "description": "Hashtag string." },
+        "status": { "type": "string", "enum": ["DRAFT", "SCHEDULED", "PUBLISHED", "PARTIAL", "FAILED"] },
+        "scheduledTimeMillis": { "type": "integer", "description": "Target publish timestamp in epoch milliseconds." },
+        "dayLabel": { "type": "string", "description": "Day-of-week label for weekly calendar display." },
+        "targetPageIds": { "type": "array", "description": "List of target Facebook Page IDs." },
+        "targetPageNames": { "type": "array", "description": "List of target Facebook Page names." },
+        "publishedCount": { "type": "integer", "description": "Number of pages where publish succeeded." },
+        "failedCount": { "type": "integer", "description": "Number of pages where publish failed." },
+        "aiGenerated": { "type": "boolean", "description": "Whether written by Gemini AI." },
+        "tone": { "type": "string", "description": "Writing tone selected by user." },
+        "publishNote": { "type": "string", "description": "Status details or Graph API publish outcome note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId", "title", "content", "hashtags", "status", "scheduledTimeMillis",
+        "dayLabel", "targetPageIds", "targetPageNames", "publishedCount", "failedCount",
+        "aiGenerated", "tone", "publishNote", "createdAt", "updatedAt"
+      ]
+    },
+    "DailyReport": {
+      "title": "DailyReport",
+      "description": "Automated or manual daily engagement analytics report with Gemini AI executive summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "dateKey": { "type": "string", "description": "ISO date key YYYY-MM-DD." },
+        "totalPages": { "type": "integer", "description": "Number of pages included." },
+        "totalFollowers": { "type": "integer", "description": "Combined followers across pages." },
+        "totalReach": { "type": "integer", "description": "Combined reach across pages." },
+        "totalInteractions": { "type": "integer", "description": "Combined likes, comments, and shares." },
+        "avgEngagementRate": { "type": "number", "description": "Average engagement rate percentage." },
+        "topPageName": { "type": "string", "description": "Name of best performing page." },
+        "aiSummary": { "type": "string", "description": "Gemini AI daily performance executive summary." },
+        "aiRecommendations": { "type": "array", "description": "Actionable Gemini AI recommendations." },
+        "triggeredBy": { "type": "string", "enum": ["AUTO", "MANUAL"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId", "dateKey", "totalPages", "totalFollowers", "totalReach",
+        "totalInteractions", "avgEngagementRate", "topPageName", "aiSummary",
+        "aiRecommendations", "triggeredBy", "createdAt", "updatedAt"
+      ]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "Read-only remote OTA release metadata checked automatically by signed-in clients.",
+      "type": "object",
+      "properties": {
+        "versionCode": { "type": "integer", "description": "Latest Android versionCode integer." },
+        "versionName": { "type": "string", "description": "Human-readable version name (e.g. 1.2.0)." },
+        "releaseNotes": { "type": "string", "description": "Release notes summary in Vietnamese." },
+        "downloadUrl": { "type": "string", "description": "HTTPS release or store URL opened via ACTION_VIEW." },
+        "mandatory": { "type": "boolean", "description": "Whether update is marked high priority." },
+        "publishedAt": { "type": "integer", "description": "Release timestamp in epoch milliseconds." }
+      },
+      "required": ["versionCode", "versionName", "downloadUrl"]
+    },
+    "LiveCloudConfig": {
+      "title": "LiveCloudConfig",
+      "description": "Real-time cloud configuration synced live across devices without reinstalling the APK.",
+      "type": "object",
+      "properties": {
+        "bannerActive": { "type": "boolean", "description": "Whether live announcement banner is shown." },
+        "bannerTitle": { "type": "string", "description": "Announcement banner title." },
+        "bannerMessage": { "type": "string", "description": "Announcement banner body." },
+        "githubRepoSlug": { "type": "string", "description": "Optional owner/repo slug for GitHub Releases OTA." },
+        "aiPromptHint": { "type": "string", "description": "Live AI instruction tuning hint." },
+        "updatedAtMillis": { "type": "integer", "description": "Timestamp of last live config update." }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner profile and daily report configuration."
+    },
+    "/users/{userId}/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/FacebookPage" },
+      "description": "User's connected Facebook Pages and live engagement analytics."
+    },
+    "/users/{userId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/PostRecord" },
+      "description": "User's one-tap broadcasts, AI drafts, and weekly scheduled Facebook posts."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/DailyReport" },
+      "description": "User's daily automated and manual engagement reports generated with Thanh Trì AI."
+    },
+    "/app_releases/{releaseId}": {
+      "schema": { "$ref": "#/entities/AppRelease" },
+      "description": "Read-only remote OTA release metadata for automatic version checking."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/LiveCloudConfig" },
+      "description": "Real-time cloud configuration synced automatically without app reinstall."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Thanh Tri Workflow",
+  "description": "Quản lý và phân tích các trang Facebook, đăng bài đồng loạt 1 chạm lên Fanpage và Trang cá nhân quản trị, viết bài bằng Thanh Trì AI, tự động lên lịch cả tuần và báo cáo hiệu suất tương tác hàng ngày.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

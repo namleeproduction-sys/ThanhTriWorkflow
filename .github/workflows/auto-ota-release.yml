@@ -1,0 +1,86 @@
+name: Thanh Tri Workflow Auto OTA Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build_and_publish_ota:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Restore consistent debug keystore
+        run: |
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+
+      - name: Create empty .env if absent
+        run: |
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+          fi
+
+      - name: Compute incremental OTA version
+        id: ver
+        run: |
+          CODE=$((10 + GITHUB_RUN_NUMBER))
+          NAME="1.0.${GITHUB_RUN_NUMBER}"
+          echo "code=${CODE}" >> "$GITHUB_OUTPUT"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed APK for remote OTA
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug -PotaVersionCode=${{ steps.ver.outputs.code }} -PotaVersionName=${{ steps.ver.outputs.name }} --no-daemon
+
+      - name: Prepare OTA assets (APK + release.json)
+        env:
+          OTA_VERSION_CODE: ${{ steps.ver.outputs.code }}
+          OTA_VERSION_NAME: v${{ steps.ver.outputs.name }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          mkdir -p ota-dist
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          cp "$APK_PATH" ota-dist/PagePulse-latest.apk
+          COMMIT_MSG=$(git log -1 --pretty=%s)
+          export COMMIT_MSG
+          python3 -c 'import json, os, time; code = int(os.environ["OTA_VERSION_CODE"]); name = os.environ["OTA_VERSION_NAME"]; repo = os.environ["REPO_SLUG"]; msg = os.environ.get("COMMIT_MSG", "").strip(); data = {"versionCode": code, "versionName": name, "releaseNotes": (f"Cập nhật tự động từ đám mây: {msg}" if msg else "Cập nhật tự động từ đám mây."), "downloadUrl": f"https://github.com/{repo}/releases/download/{name}/PagePulse-latest.apk", "mandatory": False, "publishedAt": int(time.time() * 1000)}; open("ota-dist/release.json", "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=2))'
+
+      - name: Publish GitHub OTA Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.name }}
+          name: Thanh Tri Workflow v${{ steps.ver.outputs.name }} (Build ${{ steps.ver.outputs.code }})
+          body: |
+            Bản cập nhật từ xa tự động không cần USB và không cần Google Play.
+            - Build: ${{ steps.ver.outputs.code }}
+            - Thay đổi mới nhất: ${{ github.event.head_commit.message }}
+          files: |
+            ota-dist/PagePulse-latest.apk
+            ota-dist/release.json

@@ -1,0 +1,284 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             isValidId(data.userId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.autoReportEnabled is bool &&
+             data.reportHour is int && data.reportHour >= 0 && data.reportHour <= 23 &&
+             data.reportMinute is int && data.reportMinute >= 0 && data.reportMinute <= 59 &&
+             (!('twoFactorEnabled' in data) || data.twoFactorEnabled is bool) &&
+             (!('screenShieldEnabled' in data) || data.screenShieldEnabled is bool) &&
+             (!('autoLockEnabled' in data) || data.autoLockEnabled is bool) &&
+             (!('recoveryCodeCount' in data) || (data.recoveryCodeCount is int && data.recoveryCodeCount >= 0 && data.recoveryCodeCount <= 8)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFacebookPage(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.fbPageId is string && data.fbPageId.size() >= 1 && data.fbPageId.size() <= 64 && isValidId(data.fbPageId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.category is string && data.category.size() <= 100 &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             data.followersCount is int && data.followersCount >= 0 && data.followersCount <= 1000000000 &&
+             data.fansCount is int && data.fansCount >= 0 && data.fansCount <= 1000000000 &&
+             data.dailyReach is int && data.dailyReach >= 0 && data.dailyReach <= 1000000000 &&
+             data.dailyLikes is int && data.dailyLikes >= 0 && data.dailyLikes <= 1000000000 &&
+             data.dailyComments is int && data.dailyComments >= 0 && data.dailyComments <= 1000000000 &&
+             data.dailyShares is int && data.dailyShares >= 0 && data.dailyShares <= 1000000000 &&
+             data.engagementRate is number && data.engagementRate >= 0 && data.engagementRate <= 1000 &&
+             data.recentPostCount is int && data.recentPostCount >= 0 && data.recentPostCount <= 10000 &&
+             data.selectedForBroadcast is bool &&
+             data.lastSyncedAt is int && data.lastSyncedAt >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPostRecord(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 10000 &&
+             data.hashtags is string && data.hashtags.size() <= 500 &&
+             data.status in ['DRAFT', 'SCHEDULED', 'PUBLISHED', 'PARTIAL', 'FAILED'] &&
+             data.scheduledTimeMillis is int && data.scheduledTimeMillis >= 0 &&
+             data.dayLabel is string && data.dayLabel.size() <= 40 &&
+             data.targetPageIds is list && data.targetPageIds.size() <= 50 &&
+             (data.targetPageIds.size() == 0 || data.targetPageIds[0] is string) &&
+             data.targetPageNames is list && data.targetPageNames.size() <= 50 &&
+             (data.targetPageNames.size() == 0 || data.targetPageNames[0] is string) &&
+             data.publishedCount is int && data.publishedCount >= 0 && data.publishedCount <= 50 &&
+             data.failedCount is int && data.failedCount >= 0 && data.failedCount <= 50 &&
+             data.aiGenerated is bool &&
+             data.tone is string && data.tone.size() <= 50 &&
+             data.publishNote is string && data.publishNote.size() <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDailyReport(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.dateKey is string && data.dateKey.size() >= 1 && data.dateKey.size() <= 20 &&
+             data.totalPages is int && data.totalPages >= 0 && data.totalPages <= 500 &&
+             data.totalFollowers is int && data.totalFollowers >= 0 && data.totalFollowers <= 10000000000 &&
+             data.totalReach is int && data.totalReach >= 0 && data.totalReach <= 10000000000 &&
+             data.totalInteractions is int && data.totalInteractions >= 0 && data.totalInteractions <= 10000000000 &&
+             data.avgEngagementRate is number && data.avgEngagementRate >= 0 && data.avgEngagementRate <= 1000 &&
+             data.topPageName is string && data.topPageName.size() <= 120 &&
+             data.aiSummary is string && data.aiSummary.size() >= 1 && data.aiSummary.size() <= 6000 &&
+             data.aiRecommendations is list && data.aiRecommendations.size() <= 10 &&
+             (data.aiRecommendations.size() == 0 || data.aiRecommendations[0] is string) &&
+             data.triggeredBy in ['AUTO', 'MANUAL'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'autoReportEnabled',
+                         'reportHour', 'reportMinute', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl',
+                         'autoReportEnabled', 'reportHour', 'reportMinute',
+                         'twoFactorEnabled', 'screenShieldEnabled',
+                         'autoLockEnabled', 'recoveryCodeCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'email', 'photoUrl', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'autoReportEnabled', 'reportHour', 'reportMinute', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'twoFactorEnabled', 'screenShieldEnabled',
+                           'autoLockEnabled', 'recoveryCodeCount', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /pages/{pageId} {
+        allow get: if isOwner(userId) && isValidId(pageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(pageId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'fbPageId', 'name', 'category',
+                           'followersCount', 'fansCount', 'dailyReach',
+                           'dailyLikes', 'dailyComments', 'dailyShares',
+                           'engagementRate', 'recentPostCount',
+                           'selectedForBroadcast', 'lastSyncedAt',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'fbPageId', 'name', 'category', 'avatarUrl',
+                           'followersCount', 'fansCount', 'dailyReach',
+                           'dailyLikes', 'dailyComments', 'dailyShares',
+                           'engagementRate', 'recentPostCount',
+                           'selectedForBroadcast', 'lastSyncedAt',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFacebookPage(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(pageId) &&
+                         isValidFacebookPage(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().fbPageId == existing().fbPageId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action: Sync live analytics from Facebook Graph API
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'category', 'avatarUrl', 'followersCount', 'fansCount',
+                             'dailyReach', 'dailyLikes', 'dailyComments', 'dailyShares',
+                             'engagementRate', 'recentPostCount', 'lastSyncedAt', 'updatedAt'
+                           ]) ||
+                           // Action: Toggle inclusion in 1-tap multi-page broadcast
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'selectedForBroadcast', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(pageId);
+      }
+
+      match /posts/{postId} {
+        allow get: if isOwner(userId) && isValidId(postId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(postId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'content', 'hashtags', 'status',
+                           'scheduledTimeMillis', 'dayLabel', 'targetPageIds',
+                           'targetPageNames', 'publishedCount', 'failedCount',
+                           'aiGenerated', 'tone', 'publishNote',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'content', 'hashtags', 'status',
+                           'scheduledTimeMillis', 'dayLabel', 'targetPageIds',
+                           'targetPageNames', 'publishedCount', 'failedCount',
+                           'aiGenerated', 'tone', 'publishNote',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPostRecord(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(postId) &&
+                         isValidPostRecord(incoming()) &&
+                         existing().status != 'PUBLISHED' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action: Edit draft or scheduled post content/schedule
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'content', 'hashtags', 'scheduledTimeMillis',
+                             'dayLabel', 'targetPageIds', 'targetPageNames', 'tone', 'updatedAt'
+                           ]) ||
+                           // Action: Update publish / schedule execution result
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'scheduledTimeMillis', 'publishedCount',
+                             'failedCount', 'publishNote', 'targetPageIds',
+                             'targetPageNames', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(postId);
+      }
+
+      match /reports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(reportId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'totalPages', 'totalFollowers',
+                           'totalReach', 'totalInteractions', 'avgEngagementRate',
+                           'topPageName', 'aiSummary', 'aiRecommendations',
+                           'triggeredBy', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'totalPages', 'totalFollowers',
+                           'totalReach', 'totalInteractions', 'avgEngagementRate',
+                           'topPageName', 'aiSummary', 'aiRecommendations',
+                           'triggeredBy', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDailyReport(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         isValidDailyReport(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'totalPages', 'totalFollowers', 'totalReach',
+                           'totalInteractions', 'avgEngagementRate', 'topPageName',
+                           'aiSummary', 'aiRecommendations', 'triggeredBy', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+    }
+
+    match /app_releases/{releaseId} {
+      allow get: if isSignedIn() && isValidId(releaseId);
+      allow list, create, update, delete: if false;
+    }
+
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list, create, update, delete: if false;
+    }
+  }
+}
